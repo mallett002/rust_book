@@ -3,7 +3,7 @@ use std::{
     thread,
 };
 
-// TODO: left off https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html#signaling-to-the-threads-to-stop-listening-for-jobs
+// TODO: left off https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html#signaling-to-the-threads-to-stop-listening-for-jobs - Listing 21-24
 
 // Job has a closure to run
 // Workers pull jobs from threadpool
@@ -17,7 +17,7 @@ use std::{
 
 pub struct ThreadPool {
     workers: Vec<Worker>,
-    sender: mpsc::Sender<Job>,
+    sender: Option<mpsc::Sender<Job>>,
 }
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
@@ -59,7 +59,7 @@ impl ThreadPool {
             workers.push(Worker::new(id, Arc::clone(&receiver)));
         }
 
-        ThreadPool { workers, sender }
+        ThreadPool { workers, Some(sender) }
     }
 
     // Deprecated:
@@ -90,17 +90,21 @@ impl ThreadPool {
     {
         let job = Box::new(f);
 
-        self.sender.send(job).unwrap();
+        self.sender.as_ref().unwrap().send(job).unwrap();
     }
 }
 
-// Override Drop trait, if ThreadPool dropped, join all threads so they can all finish work before dropping
+// When threadpool dropped, override Drop to:
+//  - Drop the sender (which closes channel)
+//  - Join all threads so they can finish their work - join waits until all threads finish
 impl Drop for ThreadPool {
     fn drop(&mut self) {
-        for worker in &mut self.workers.drain(..) { // Vec::drain: removes all workers from threadpool ownership. join will take ownership.
+        drop(self.sender.take());
+
+        for worker in &mut self.workers.drain(..) {
             println!("Shutting down worker {}", worker.id);
 
-            worker.thread.join().unwrap(); // join takes ownership
+            worker.thread.join().unwrap();
         }
     }
 }
@@ -111,15 +115,22 @@ impl Worker {
             loop {
                 // Mutex: allows only 1 worker at a time is trying to request a job
 
-                let job = receiver
+                let message = receiver
                     .lock()
                     .expect("Failure to lock receiver. Potentially in poisoned state")
-                    .recv() // pause execution until we get a job to process
-                    .expect("Failure to receive jobs. Perhaps the sender thread shut down");
+                    .recv(); // pause execution until we get a job to process
 
-                println!("Worker {id} got a job; executing.");
-
-                job();
+                match message {
+                    Ok(job) => {
+                        println!("Worker {id} got a job; executing.");
+                        job();
+                    },
+                    Err(_) => {
+                        println!("Worker {id} disconnected; shutting down.");
+                        break;
+                        // Threads will finish - ThreadPool.drop calls join on them.
+                    }
+                }
             }
         });
 
