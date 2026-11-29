@@ -3,17 +3,11 @@ use std::{
     thread,
 };
 
-// TODO: left off https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html#signaling-to-the-threads-to-stop-listening-for-jobs - Listing 21-24
-
-// Job has a closure to run
-// Workers pull jobs from threadpool
-// Worker gets the closure from the job and passes it as the closure for the spawn
-
-// 1. The ThreadPool creates a channel and holds on to the sender.
-// 2. Each Worker holds on to the receiver.
-// 3. We’ll create a new Job struct that will hold the closures we want to send down the channel.
-// 4. The ThreadPool's execute method sends the job it wants to execute through the sender.
-// 5. In its thread, the Worker loops over its receiver and executes the closures of any jobs it receives.
+// Job is a closure to run
+// A new ThreadPool creates channel and workers, giving workers the channel receiver
+// ThreadPool has execute which pushes jobs onto queue (channel)
+// Workers pull jobs from threadpool (channel recv) and execute them
+// Workers gracefully shutdown - thread join is called so they can finish work
 
 pub struct ThreadPool {
     workers: Vec<Worker>,
@@ -59,7 +53,7 @@ impl ThreadPool {
             workers.push(Worker::new(id, Arc::clone(&receiver)));
         }
 
-        ThreadPool { workers, Some(sender) }
+        ThreadPool { workers, sender: Some(sender) }
     }
 
     // Deprecated:
