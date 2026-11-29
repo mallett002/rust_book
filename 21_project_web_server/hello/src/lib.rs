@@ -3,7 +3,7 @@ use std::{
     thread,
 };
 
-// TODO: left off https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html
+// TODO: left off https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html#signaling-to-the-threads-to-stop-listening-for-jobs
 
 // Job has a closure to run
 // Workers pull jobs from threadpool
@@ -91,6 +91,17 @@ impl ThreadPool {
         let job = Box::new(f);
 
         self.sender.send(job).unwrap();
+    }
+}
+
+// Override Drop trait, if ThreadPool dropped, join all threads so they can all finish work before dropping
+impl Drop for ThreadPool {
+    fn drop(&mut self) {
+        for worker in &mut self.workers.drain(..) { // Vec::drain: removes all workers from threadpool ownership. join will take ownership.
+            println!("Shutting down worker {}", worker.id);
+
+            worker.thread.join().unwrap(); // join takes ownership
+        }
     }
 }
 
