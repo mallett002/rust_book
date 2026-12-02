@@ -3,7 +3,8 @@ use std::ops::Add;
 fn main() {
     defining_traits_with_associated_types();
     using_default_generic_params_and_operator_overloading();
-    // TODO: left off: https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#disambiguating-between-identically-named-methods
+    disambiguating_between_identically_named_methods();
+    // TODO: left off: https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#using-supertraits
 }
 
 // (defining_traits_with_associated_types) --------------------------------------------------------
@@ -91,4 +92,74 @@ fn using_default_generic_params_and_operator_overloading() {
     let full_dist = dist_one + dist_two;
 
     println!("{:?}", full_dist);
+}
+
+// disambiguating_between_identically_named_methods -----------------------------------------------
+trait Pilot {
+    fn fly(&self);
+}
+
+trait Wizard {
+    fn fly(&self);
+}
+
+struct Human;
+
+impl Pilot for Human {
+    fn fly(&self) {
+        println!("This is your captain speaking.");
+    }
+}
+
+impl Wizard for Human {
+    fn fly(&self) {
+        println!("Up, Up, and Away!");
+    }
+}
+
+impl Human {
+    fn fly(&self) {
+        println!("*waving arms furiously*");
+    }
+}
+
+// Non-method functions --------------------
+trait Animal {
+    fn baby_name() -> String; 
+}
+
+struct Dog;
+
+impl Dog {
+    fn baby_name() -> String {
+        String::from("Spot")
+    }
+}
+
+impl Animal for Dog {
+    fn baby_name() -> String {
+        String::from("puppy")
+    }
+}
+
+fn disambiguating_between_identically_named_methods() {
+    println!("\ndisambiguating_between_identically_named_methods:");
+
+    // Human implements Pilot and Wizard (which have a fly method)
+    // Human also has its own fly method
+    // Defaults to Human.fly:
+    let human = Human {};
+    human.fly();
+
+    // use the Pilot trait's fly:
+    Pilot::fly(&human);
+
+    // use the Wizard trait's fly:
+    Wizard::fly(&human);
+
+    // Disambiguating between associated functions that aren't methods:
+    println!("A baby dog is called a {}", Dog::baby_name()); // -> Spot
+
+    // Have to use the fully qualified syntax to get the Animal -> Dog:: baby_name
+    println!("A baby anmial dog is called a {}", <Dog as Animal>::baby_name()); // -> puppy
 }
