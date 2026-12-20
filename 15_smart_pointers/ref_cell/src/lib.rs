@@ -1,9 +1,9 @@
-pub trait Messenger {
+pub trait MessengerTrait {
     // takes immutable ref to self & msg
     fn send(&self, msg: &str);
 }
 
-pub struct LimitTracker<'a, T: Messenger> {
+pub struct LimitTracker<'a, T: MessengerTrait> {
     messenger: &'a T, // instance won't outlive this ref. ref will be available
     value: usize,
     max: usize,
@@ -11,7 +11,7 @@ pub struct LimitTracker<'a, T: Messenger> {
 
 impl<'a, T> LimitTracker<'a, T>
 where 
-    T: Messenger,
+    T: MessengerTrait,
 {
     // LimitTracker has a new method to create a new instance
     pub fn new(messenger: &'a T, max: usize) -> LimitTracker<'a, T> {
@@ -29,6 +29,8 @@ where
             self.messenger.send("Warning: You've used up over 90% of your quota.");
         } else if percentage_of_max >= 0.75 {
             self.messenger.send("Warning: You've used up over 75% of your quota.");
+        } else {
+            self.messenger.send("Ok: {percentage_of_max}% used of your quota.");
         }
     }
 }
@@ -55,8 +57,8 @@ mod tests {
         }
     }
 
-    // Implement the Messenger trait
-    impl Messenger for MockMessenger {
+    // Implement the MessengerTrait trait
+    impl MessengerTrait for MockMessenger {
 
         // "fake" send to keep capture messages to assert on
         fn send(&self, msg: &str) {
