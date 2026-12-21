@@ -1,3 +1,5 @@
+mod testing_example;
+
 pub trait MessengerTrait {
     // takes immutable ref to self & msg
     fn send(&self, msg: &str);
